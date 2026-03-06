@@ -1,0 +1,259 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+
+<title>Vibe Coding 檔案匯整</title>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:#f4f6f9;
+margin:40px;
+}
+
+.container{
+background:white;
+padding:30px;
+border-radius:10px;
+box-shadow:0 4px 10px rgba(0,0,0,0.1);
+}
+
+h1{
+color:#333;
+}
+
+button{
+padding:10px 20px;
+background:#4CAF50;
+color:white;
+border:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+button:hover{
+background:#45a049;
+}
+
+table{
+border-collapse:collapse;
+margin-top:20px;
+}
+
+th,td{
+border:1px solid #ccc;
+padding:8px;
+}
+
+select{
+padding:6px;
+margin-right:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Vibe Coding 檔案匯整</h1>
+
+<p>選擇多個 Excel 檔案</p>
+
+<input type="file" id="fileInput" multiple>
+
+<br><br>
+
+<button onclick="mergeExcel()">合併檔案</button>
+
+<h3>合併結果 (前5筆)</h3>
+
+<table id="preview"></table>
+
+<br>
+
+<h3>資料分析</h3>
+
+分析欄位
+<select id="category"></select>
+
+統計欄位
+<select id="value"></select>
+
+<button onclick="drawChart()">產生直條圖</button>
+
+<br><br>
+
+<canvas id="chart"></canvas>
+
+<br>
+
+<button onclick="downloadExcel()">下載合併Excel</button>
+
+</div>
+
+<script>
+
+let mergedData=[]
+let chart=null
+
+function mergeExcel(){
+
+const files=document.getElementById('fileInput').files
+
+mergedData=[]
+
+let done=0
+
+for(let file of files){
+
+let reader=new FileReader()
+
+reader.onload=function(e){
+
+let data=new Uint8Array(e.target.result)
+
+let workbook=XLSX.read(data,{type:'array'})
+
+let sheet=workbook.Sheets[workbook.SheetNames[0]]
+
+let json=XLSX.utils.sheet_to_json(sheet)
+
+mergedData=mergedData.concat(json)
+
+done++
+
+if(done===files.length){
+
+showPreview()
+
+loadColumns()
+
+}
+
+}
+
+reader.readAsArrayBuffer(file)
+
+}
+
+}
+
+function showPreview(){
+
+let table=document.getElementById("preview")
+
+table.innerHTML=""
+
+if(mergedData.length===0) return
+
+let headers=Object.keys(mergedData[0])
+
+let head="<tr>"
+
+headers.forEach(h=>head+="<th>"+h+"</th>")
+
+head+="</tr>"
+
+table.innerHTML+=head
+
+mergedData.slice(0,5).forEach(r=>{
+
+let tr="<tr>"
+
+headers.forEach(h=>{
+
+tr+="<td>"+(r[h]||"")+"</td>"
+
+})
+
+tr+="</tr>"
+
+table.innerHTML+=tr
+
+})
+
+}
+
+function loadColumns(){
+
+let cols=Object.keys(mergedData[0])
+
+let cat=document.getElementById("category")
+
+let val=document.getElementById("value")
+
+cat.innerHTML=""
+val.innerHTML=""
+
+cols.forEach(c=>{
+
+cat.innerHTML+="<option>"+c+"</option>"
+val.innerHTML+="<option>"+c+"</option>"
+
+})
+
+}
+
+function drawChart(){
+
+let cat=document.getElementById("category").value
+let val=document.getElementById("value").value
+
+let result={}
+
+mergedData.forEach(r=>{
+
+let key=r[cat]
+let value=parseFloat(r[val])||0
+
+if(!result[key]) result[key]=0
+
+result[key]+=value
+
+})
+
+let labels=Object.keys(result)
+let values=Object.values(result)
+
+if(chart) chart.destroy()
+
+chart=new Chart(document.getElementById("chart"),{
+
+type:'bar',
+
+data:{
+labels:labels,
+datasets:[{
+label:val,
+data:values
+}]
+}
+
+})
+
+}
+
+function downloadExcel(){
+
+let ws=XLSX.utils.json_to_sheet(mergedData)
+
+let wb=XLSX.utils.book_new()
+
+XLSX.utils.book_append_sheet(wb,ws,"Merged")
+
+XLSX.writeFile(wb,"merged_excel.xlsx")
+
+}
+
+</script>
+
+</body>
+</html>
